@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Архитектор Сюжета — Планировщик визуальной новеллы</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Шрифт Inter и JetBrains Mono для аккуратной типографики -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Иконки Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slatebg: '#12151c',
+                        cardbg: '#1a1f2b',
+                        cardhover: '#212736',
+                        amberaccent: '#d4a359',
+                        amberhover: '#e0b36e',
+                        bordermuted: '#2a3142',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Базовые стили и кастомный скроллбар в спокойной тёмной гамме */
+        body {
+            background-color: #12151c;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #12151c;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a3142;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3b445b;
+        }
+
+        /* Плавное появление элементов */
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Стили для редактируемых текстовых полей без визуального шума */
+        .seamless-input {
+            background: transparent;
+            border: 1px solid transparent;
+            transition: all 0.2s ease;
+        }
+        .seamless-input:hover {
+            border-color: #2a3142;
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .seamless-input:focus {
+            outline: none;
+            border-color: #d4a359;
+            background: #161a24;
+        }
+
+        /* Точечная сетка для холста сюжетной карты */
+        .canvas-grid {
+            background-image: radial-gradient(#2a3142 1.25px, transparent 1.25px);
+            background-size: 24px 24px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row antialiased selection:bg-amberaccent/30 selection:text-amber-200">
+
+    <!-- Мобильная шапка -->
+    <header class="md:hidden flex items-center justify-between px-4 py-3 bg-cardbg border-b border-bordermuted sticky top-0 z-30">
+        <div class="flex items-center gap-2.5">
+            <i data-lucide="feather" class="w-5 h-5 text-amberaccent"></i>
+            <span class="font-semibold text-slate-100 tracking-tight">Архитектор Сюжета</span>
+        </div>
+        <button id="mobileMenuBtn" class="p-2 rounded-lg text-slate-300 hover:bg-slatebg transition">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+    </header>
+
+    <!-- Затемнение фона для мобильного меню -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-30 hidden md:hidden"></div>
+
+    <!-- Левая боковая панель навигации -->
+    <aside id="sidebar" class="fixed md:sticky top-0 left-0 h-screen w-72 bg-cardbg border-r border-bordermuted flex flex-col z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+        <!-- Логотип / Заголовок проекта -->
+        <div class="p-5 border-b border-bordermuted flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-amberaccent/15 border border-amberaccent/30 flex items-center justify-center text-amberaccent">
+                    <i data-lucide="feather" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <h1 class="font-semibold text-sm text-slate-100 tracking-wide">Архитектор Сюжета</h1>
+                    <p class="text-[11px] text-slate-400">Черновик визуальной новеллы</p>
+                </div>
+            </div>
+            <button id="closeSidebarBtn" class="md:hidden p-1.5 text-slate-400 hover:text-slate-200">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Основная навигация -->
+        <div class="flex-1 overflow-y-auto p-3 space-y-6">
+            
+            <!-- Раздел: Глобальные режимы и справочник -->
+            <div class="space-y-1.5">
+                <div class="px-2 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Мастерская
+                </div>
+                <button onclick="switchView('storymap')" id="nav-storymap" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-cardhover hover:text-white">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="network" class="w-4 h-4 text-amberaccent"></i>
+                        Сюжетная карта
+                    </span>
+                    <span id="nodesCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-slatebg text-slate-400 border border-bordermuted">0</span>
+                </button>
+
+                <button onclick="switchView('roster')" id="nav-roster" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-cardhover hover:text-white">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="users" class="w-4 h-4 text-amberaccent"></i>
+                        Общий состав героев
+                    </span>
+                    <span id="rosterCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-slatebg text-slate-400 border border-bordermuted">0</span>
+                </button>
+            </div>
+
+            <!-- Раздел: Список глав -->
+            <div>
+                <div class="px-2 mb-2 flex items-center justify-between">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Хронология глав</span>
+                    <button onclick="addNewChapter()" title="Добавить главу" class="text-xs flex items-center gap-1 text-amberaccent hover:text-amberhover font-medium transition">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Глава
+                    </button>
+                </div>
+                <div id="chaptersNavList" class="space-y-1">
+                    <!-- Список глав рендерится динамически -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Нижняя панель: Резервное копирование и статус сохранения -->
+        <div class="p-4 border-t border-bordermuted bg-[#161a24] space-y-3">
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500/80"></span>
+                    Автосохранение
+                </span>
+                <span id="lastSavedTime">Только что</span>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="exportToJSON()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-cardbg hover:bg-cardhover border border-bordermuted text-xs text-slate-300 transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-amberaccent"></i>
+                    Экспорт
+                </button>
+                <label class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-cardbg hover:bg-cardhover border border-bordermuted text-xs text-slate-300 transition cursor-pointer">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 text-amberaccent"></i>
+                    Импорт
+                    <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importFromJSON(event)">
+                </label>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Центральная рабочая область -->
+    <main id="mainContainer" class="flex-1 min-w-0 p-4 sm:p-6 lg:p-10 max-w-6xl mx-auto w-full">
+        
+        <!-- Уведомление (Toast) вместо alert() -->
+        <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-16 opacity-0 transition-all duration-300 pointer-events-none">
+            <div class="bg-cardbg border border-amberaccent/40 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-amberaccent shrink-0"></i>
+                <span id="toastMessage">Сохранено</span>
+            </div>
+        </div>
+
+        <!-- ВИД 1: РАБОЧЕЕ ПРОСТРАНСТВО ГЛАВЫ -->
+        <div id="chapterView" class="space-y-8 fade-in">
+            <!-- Шапка главы -->
+            <div class="bg-cardbg border border-bordermuted rounded-2xl p-5 sm:p-7 shadow-lg relative group">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
+                    <div class="flex items-center gap-2 text-xs font-medium text-amberaccent uppercase tracking-wider">
+                        <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+                        <span id="chapterIndexLabel">Глава 1</span>
+                    </div>
+                    <div class="flex items-center gap-2 self-end sm:self-auto">
+                        <button onclick="deleteCurrentChapter()" class="px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition flex items-center gap-1.5" title="Удалить эту главу">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Удалить главу</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Редактируемый заголовок главы -->
+                <input type="text" id="chapterTitleInput" oninput="updateChapterMeta('title', this.value)" placeholder="Название главы..." class="w-full text-2xl sm:text-3xl font-bold text-slate-100 seamless-input rounded-xl px-2 py-1 -mx-2 mb-2">
+                
+                <!-- Редактируемый синопсис главы -->
+                <textarea id="chapterSynopsisInput" oninput="updateChapterMeta('synopsis', this.value)" rows="2" placeholder="Краткий синопсис или атмосфера этой главы: где происходят события, какая главная интрига..." class="w-full text-sm text-slate-300 leading-relaxed seamless-input rounded-xl px-2 py-1.5 -mx-2 resize-none"></textarea>
+            </div>
+
+            <!-- ГЛАВНЫЙ АКЦЕНТ: СВОДКА ПО ПЕРСОНАЖАМ В ЭТОЙ ГЛАВЕ -->
+            <section class="space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-semibold text-slate-100 flex items-center gap-2">
+                            <i data-lucide="user-check" class="w-5 h-5 text-amberaccent"></i>
+                            Сводка по персонажам в этой главе
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Статусы, состояние и заметки героев актуальные именно для текущего этапа сюжета</p>
+                    </div>
+                    
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="openAddCharToChapterModal()" class="px-3.5 py-2 rounded-xl bg-amberaccent hover:bg-amberhover text-slatebg font-medium text-xs transition flex items-center gap-1.5 shadow-md shadow-amberaccent/10">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            Добавить героя в главу
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Сетка карточек персонажей в главе -->
+                <div id="chapterCharactersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Карточки рендерятся через JS -->
+                </div>
+            </section>
+
+            <!-- БЛОК: СОБЫТИЯ И СЮЖЕТНЫЕ ВЕХИ ГЛАВЫ -->
+            <section class="space-y-4 pt-2">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-semibold text-slate-100 flex items-center gap-2">
+                            <i data-lucide="git-branch" class="w-5 h-5 text-amberaccent"></i>
+                            События и сюжетные вехи
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Ключевые сцены, развилки, найденные улики и решения</p>
+                    </div>
+                    <button onclick="addMilestone()" class="px-3.5 py-2 rounded-xl bg-cardbg hover:bg-cardhover border border-bordermuted text-slate-200 font-medium text-xs transition flex items-center gap-1.5 self-start sm:self-auto">
+                        <i data-lucide="plus" class="w-4 h-4 text-amberaccent"></i>
+                        Добавить веху
+                    </button>
+                </div>
+
+                <!-- Список вех -->
+                <div id="milestonesList" class="space-y-3">
+                    <!-- Вехи рендерятся через JS -->
+                </div>
+            </section>
+        </div>
+
+        <!-- ВИД 2: ОБЩИЙ СОСТАВ ПЕРСОНАЖЕЙ (БАЗА ГЕРОЕВ) -->
+        <div id="rosterView" class="hidden space-y-6 fade-in">
+            <div class="bg-cardbg border border-bordermuted rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-100 flex items-center gap-2.5">
+                        <i data-lucide="users" class="w-6 h-6 text-amberaccent"></i>
+                        Общий состав персонажей
+                    </h2>
+                    <p class="text-sm text-slate-400 mt-1">Единая картотека всех действующих лиц новеллы. Нажмите на карточку, чтобы открыть досье и хронологию.</p>
+                </div>
+                <button onclick="openCreateCharacterModal(false)" class="px-4 py-2.5 rounded-xl bg-amberaccent hover:bg-amberhover text-slatebg font-semibold text-sm transition flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    Создать персонажа
+                </button>
+            </div>
+
+            <div id="rosterGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Карточки всех персонажей рендерятся через JS -->
+            </div>
+        </div>
+
+        <!-- ВИД 3: СЮЖЕТНАЯ КАРТА (ГРАФ ВЕТВЛЕНИЙ И КОНЦОВОК) -->
+        <div id="storyMapView" class="hidden flex-col h-[calc(100vh-4.5rem)] md:h-[calc(100vh-2rem)] m-2 sm:m-4 bg-cardbg border border-bordermuted rounded-2xl overflow-hidden shadow-2xl fade-in relative">
+            
+            <!-- Верхняя панель инструментов карты -->
+            <div class="px-4 py-3 bg-[#161a24] border-b border-bordermuted flex flex-wrap items-center justify-between gap-3 z-20 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-amberaccent/15 border border-amberaccent/30 flex items-center justify-center text-amberaccent">
+                        <i data-lucide="network" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-100">Сюжетная карта ветвлений</h2>
+                        <p class="text-[11px] text-slate-400 hidden sm:block">Перетаскивайте узлы, связывайте выборы и отслеживайте пути к концовкам</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="addStoryNode('choice')" class="px-3 py-1.5 rounded-xl bg-amberaccent hover:bg-amberhover text-slatebg font-semibold text-xs transition flex items-center gap-1.5 shadow-md shadow-amberaccent/10">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        Добавить узел
+                    </button>
+
+                    <div class="h-5 w-px bg-bordermuted mx-0.5 hidden sm:block"></div>
+
+                    <button onclick="autoLayoutStoryMap('TB')" title="Авто-выравнивание сверху вниз" class="px-2.5 py-1.5 rounded-xl bg-cardbg hover:bg-cardhover border border-bordermuted text-xs text-slate-200 transition flex items-center gap-1.5">
+                        <i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5 text-amberaccent"></i>
+                        <span class="hidden md:inline">Выровнять (верт.)</span>
+                    </button>
+
+                    <button onclick="autoLayoutStoryMap('LR')" title="Авто-выравнивание слева направо" class="px-2.5 py-1.5 rounded-xl bg-cardbg hover:bg-cardhover border border-bordermuted text-xs text-slate-200 transition flex items-center gap-1.5">
+                        <i data-lucide="arrow-right-wide-narrow" class="w-3.5 h-3.5 text-amberaccent"></i>
+                        <span class="hidden md:inline">Выровнять (гориз.)</span>
+                    </button>
+
+                    <div class="flex items-center bg-slatebg border border-bordermuted rounded-xl p-0.5">
+                        <button onclick="zoomStoryMap(-0.15)" class="p-1.5 text-slate-400 hover:text-white transition" title="Отдалить">
+                            <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <span id="zoomLevelLabel" class="text-[11px] font-mono text-slate-300 px-1.5 min-w-[44px] text-center">100%</span>
+                        <button onclick="zoomStoryMap(0.15)" class="p-1.5 text-slate-400 hover:text-white transition" title="Приблизить">
+                            <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="resetStoryMapView()" class="p-1.5 text-slate-400 hover:text-amberaccent transition border-l border-bordermuted ml-0.5" title="Сбросить камеру">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Баннер режима соединения узлов -->
+            <div id="linkingModeBanner" class="hidden bg-amberaccent text-slatebg px-4 py-2 text-xs font-semibold flex items-center justify-between z-20 shrink-0">
+                <span class="flex items-center gap-2">
+                    <i data-lucide="link" class="w-4 h-4"></i>
+                    <span id="linkingModeText">Выберите целевой узел, к которому ведёт эта ветка...</span>
+                </span>
+                <button onclick="cancelLinkingMode()" class="px-2.5 py-0.5 rounded-lg bg-slatebg/20 hover:bg-slatebg/30 text-slatebg text-xs transition">
+                    Отмена (Esc)
+                </button>
+            </div>
+
+            <!-- Интерактивный бесконечный холст -->
+            <div id="storyMapViewport" class="flex-1 relative overflow-hidden bg-slatebg canvas-grid cursor-grab active:cursor-grabbing select-none touch-none">
+                
+                <!-- Трансформируемый слой мира (масштаб + сдвиг) -->
+                <div id="storyMapWorld" class="absolute top-0 left-0 origin-top-left will-change-transform" style="width: 4000px; height: 4000px;">
+                    
+                    <!-- SVG слой для кривых Безье и стрелок -->
+                    <svg id="storyMapEdgesSvg" class="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
+                        <defs>
+                            <marker id="arrow-default" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#64748b" />
+                            </marker>
+                            <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d4a359" />
+                            </marker>
+                            <marker id="arrow-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f43f5e" />
+                            </marker>
+                            <marker id="arrow-success" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#10b981" />
+                            </marker>
+                        </defs>
+                        <g id="edgesPathsGroup"></g>
+                    </svg>
+
+                    <!-- Слой HTML-плашек подписей на связях -->
+                    <div id="edgesLabelsLayer" class="absolute inset-0 pointer-events-none"></div>
+
+                    <!-- Слой карточек узлов -->
+                    <div id="storyMapNodesLayer" class="absolute inset-0"></div>
+                </div>
+
+                <!-- Плавающая легенда типов узлов внизу слева -->
+                <div class="absolute bottom-3 left-3 bg-cardbg/90 backdrop-blur-md border border-bordermuted rounded-xl px-3 py-2 text-[11px] text-slate-300 flex flex-wrap items-center gap-3 z-10 pointer-events-none">
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span>Начало</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amberaccent"></span>Сцена</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span>Развилка</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Хорошая концовка</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Плохая концовка</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-300"></span>Скрытая концовка</span>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- МОДАЛЬНОЕ ОКНО 1: ДОБАВИТЬ ПЕРСОНАЖА В ТЕКУЩУЮ ГЛАВУ -->
+    <div id="addCharToChapterModal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-cardbg border border-bordermuted rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 fade-in">
+            <div class="flex items-center justify-between border-b border-bordermuted pb-3">
+                <h3 class="font-semibold text-slate-100 flex items-center gap-2">
+                    <i data-lucide="user-plus" class="w-4 h-4 text-amberaccent"></i>
+                    Добавить героя в главу
+                </h3>
+                <button onclick="closeModal('addCharToChapterModal')" class="text-slate-400 hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="availableCharsContainer" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                <!-- Список доступных персонажей из общей базы -->
+            </div>
+
+            <div class="pt-3 border-t border-bordermuted flex items-center justify-between gap-3">
+                <span class="text-xs text-slate-400">Нет нужного героя?</span>
+                <button onclick="closeModal('addCharToChapterModal'); openCreateCharacterModal(true);" class="px-3.5 py-2 rounded-xl bg-amberaccent/15 hover:bg-amberaccent/25 text-amberaccent border border-amberaccent/30 text-xs font-medium transition flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    Создать нового героя сразу сюда
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО 2: СОЗДАНИЕ НОВОГО ПЕРСОНАЖА -->
+    <div id="createCharacterModal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-cardbg border border-bordermuted rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 fade-in">
+            <div class="flex items-center justify-between border-b border-bordermuted pb-3">
+                <h3 class="font-semibold text-slate-100 flex items-center gap-2">
+                    <i data-lucide="user-plus" class="w-4 h-4 text-amberaccent"></i>
+                    Новый персонаж
+                </h3>
+                <button onclick="closeModal('createCharacterModal')" class="text-slate-400 hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="createCharForm" onsubmit="handleCreateCharacter(event)" class="space-y-4">
+                <input type="hidden" id="createCharAddToCurrentChapter" value="false">
+                
+                <!-- Загрузка аватара -->
+                <div class="flex items-center gap-4">
+                    <div id="newCharAvatarPreview" class="w-16 h-16 rounded-2xl bg-slatebg border border-bordermuted flex items-center justify-center text-xl font-bold text-amberaccent overflow-hidden shrink-0">
+                        ?
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slatebg hover:bg-cardhover border border-bordermuted text-xs text-slate-300 cursor-pointer transition">
+                            <i data-lucide="image" class="w-3.5 h-3.5 text-amberaccent"></i>
+                            Загрузить портрет
+                            <input type="file" accept="image/*" class="hidden" onchange="previewNewAvatar(event)">
+                        </label>
+                        <p class="text-[11px] text-slate-400">JPG, PNG или WebP. Если не загружать — создастся монограмма.</p>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Имя персонажа *</label>
+                    <input type="text" id="newCharName" required placeholder="Например: Артур Вейн" class="w-full px-3.5 py-2 rounded-xl bg-slatebg border border-bordermuted text-sm text-slate-100 focus:outline-none focus:border-amberaccent">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Роль / Архетип</label>
+                    <input type="text" id="newCharRole" placeholder="Например: Частный детектив, Хранитель архива..." class="w-full px-3.5 py-2 rounded-xl bg-slatebg border border-bordermuted text-sm text-slate-100 focus:outline-none focus:border-amberaccent">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Базовое описание и мотивы</label>
+                    <textarea id="newCharBio" rows="3" placeholder="Краткая биография, характер, скрытые цели..." class="w-full px-3.5 py-2 rounded-xl bg-slatebg border border-bordermuted text-sm text-slate-100 focus:outline-none focus:border-amberaccent resize-none"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('createCharacterModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 transition">Отмена</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-amberaccent hover:bg-amberhover text-slatebg font-semibold text-xs transition">Сохранить героя</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО 3: ПОЛНОЕ ДОСЬЕ ПЕРСОНАЖА И ХРОНОЛОГИЯ СТАТУСОВ -->
+    <div id="characterProfileModal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-cardbg border border-bordermuted rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl fade-in">
+            <!-- Шапка досье -->
+            <div class="p-5 sm:p-6 border-b border-bordermuted flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amberaccent">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                    Досье персонажа
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="deleteGlobalCharBtn" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition flex items-center gap-1" title="Удалить персонажа из всей новеллы">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        Удалить
+                    </button>
+                    <button onclick="closeModal('characterProfileModal')" class="p-1 text-slate-400 hover:text-slate-200">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Тело досье со скроллом -->
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-6">
+                <!-- Основная информация и аватар -->
+                <div class="flex flex-col sm:flex-row gap-5 items-start">
+                    <div class="relative group shrink-0">
+                        <div id="profileAvatarContainer" class="w-24 h-24 rounded-2xl bg-slatebg border border-bordermuted flex items-center justify-center text-2xl font-bold text-amberaccent overflow-hidden">
+                            <!-- Аватар -->
+                        </div>
+                        <label class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 rounded-2xl flex flex-col items-center justify-center text-[11px] text-white cursor-pointer transition">
+                            <i data-lucide="camera" class="w-4 h-4 mb-1 text-amberaccent"></i>
+                            Изменить
+                            <input type="file" accept="image/*" class="hidden" onchange="updateProfileAvatar(event)">
+                        </label>
+                    </div>
+
+                    <div class="flex-1 w-full space-y-2">
+                        <input type="text" id="profileNameInput" oninput="updateGlobalCharField('name', this.value)" class="w-full text-xl font-bold text-slate-100 seamless-input rounded-lg px-2 py-1 -mx-2" placeholder="Имя героя">
+                        <input type="text" id="profileRoleInput" oninput="updateGlobalCharField('role', this.value)" class="w-full text-sm text-amberaccent font-medium seamless-input rounded-lg px-2 py-1 -mx-2" placeholder="Роль в истории">
+                        <textarea id="profileBioInput" oninput="updateGlobalCharField('bio', this.value)" rows="3" class="w-full text-sm text-slate-300 leading-relaxed seamless-input rounded-lg px-2 py-1.5 -mx-2 resize-none" placeholder="Общее описание персонажа, характер, секреты..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Хронология статусов по главам -->
+                <div class="space-y-3 pt-2 border-t border-bordermuted">
+                    <h4 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                        <i data-lucide="history" class="w-4 h-4 text-amberaccent"></i>
+                        Хронология состояния по главам
+                    </h4>
+                    <div id="profileTimelineList" class="space-y-2.5">
+                        <!-- Хронология рендерится динамически -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО 4: ПОДТВЕРЖДЕНИЕ УДАЛЕНИЯ (вместо confirm()) -->
+    <div id="confirmModal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-cardbg border border-bordermuted rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 fade-in">
+            <div class="flex items-center gap-3 text-rose-400">
+                <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirmTitle" class="font-semibold text-slate-100 text-base">Подтвердите действие</h3>
+            </div>
+            <p id="confirmMessage" class="text-sm text-slate-300 leading-relaxed">Вы уверены?</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 transition">Отмена</button>
+                <button id="confirmActionBtn" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-medium text-xs transition">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО 5: РЕДАКТОР УЗЛА СЮЖЕТНОЙ КАРТЫ И ИСХОДЯЩИХ ВЕТОК -->
+    <div id="editStoryNodeModal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-cardbg border border-bordermuted rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl fade-in">
+            <div class="p-5 border-b border-bordermuted flex items-center justify-between shrink-0">
+                <h3 class="font-semibold text-slate-100 flex items-center gap-2 text-sm">
+                    <i data-lucide="git-fork" class="w-4 h-4 text-amberaccent"></i>
+                    Редактирование узла сюжета
+                </h3>
+                <button onclick="closeModal('editStoryNodeModal')" class="text-slate-400 hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Название узла / события</label>
+                    <input type="text" id="editNodeTitle" oninput="updateActiveNodeField('title', this.value)" class="w-full px-3.5 py-2 rounded-xl bg-slatebg border border-bordermuted text-sm text-slate-100 focus:outline-none focus:border-amberaccent">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Тип узла</label>
+                        <select id="editNodeType" onchange="updateActiveNodeField('type', this.value)" class="w-full px-3 py-2 rounded-xl bg-slatebg border border-bordermuted text-xs text-slate-100 focus:outline-none focus:border-amberaccent">
+                            <!-- Опции заполняются динамически -->
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Привязка к главе</label>
+                        <select id="editNodeChapter" onchange="updateActiveNodeField('chapterId', this.value)" class="w-full px-3 py-2 rounded-xl bg-slatebg border border-bordermuted text-xs text-slate-100 focus:outline-none focus:border-amberaccent">
+                            <!-- Опции глав заполняются динамически -->
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Описание сцены или последствий</label>
+                    <textarea id="editNodeDesc" rows="3" oninput="updateActiveNodeField('description', this.value)" placeholder="Что происходит в этой точке, какие условия нужны или к чему приводит этот финал..." class="w-full px-3.5 py-2 rounded-xl bg-slatebg border border-bordermuted text-xs text-slate-200 focus:outline-none focus:border-amberaccent resize-none"></textarea>
+                </div>
+
+                <!-- Управление исходящими ветками (связями) -->
+                <div class="pt-3 border-t border-bordermuted space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5 text-amberaccent"></i>
+                            Исходящие выборы / переходы
+                        </label>
+                        <button onclick="addOutgoingEdgeFromModal()" class="text-xs text-amberaccent hover:text-amberhover font-medium flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Добавить переход
+                        </button>
+                    </div>
+
+                    <div id="editNodeEdgesList" class="space-y-2">
+                        <!-- Список исходящих связей -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-bordermuted bg-[#161a24] flex items-center justify-between shrink-0 rounded-b-2xl">
+                <button onclick="deleteActiveStoryNode()" class="px-3 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/10 transition flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Удалить узел
+                </button>
+                <button onclick="closeModal('editStoryNodeModal')" class="px-4 py-1.5 rounded-xl bg-amberaccent hover:bg-amberhover text-slatebg font-semibold text-xs transition">
+                    Готово
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // СОСТОЯНИЕ ПРИЛОЖЕНИЯ И СТРУКТУРА ДАННЫХ
+        // =========================================================================
+        const STORAGE_KEY = 'vn_story_architect_v1';
+
+        // Предустановленные статусы и их цветовая индикация
+        const PRESET_STATUSES = [
+            { label: 'Жив', color: 'emerald' },
+            { label: 'Ранен', color: 'amber' },
+            { label: 'Под подозрением', color: 'purple' },
+            { label: 'Пропал без вести', color: 'sky' },
+            { label: 'Мёртв', color: 'rose' }
+        ];
+
+        // Типы сюжетных вех
+        const MILESTONE_TYPES = [
+            { id: 'plot', label: 'Сюжетный поворот', badgeClass: 'bg-amberaccent/15 text-amberaccent border-amberaccent/30' },
+            { id: 'clue', label: 'Улика / Тайна', badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+            { id: 'choice', label: 'Развилка / Выбор', badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
+            { id: 'ending', label: 'Концовка ветки', badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30' }
+        ];
+
+        // Типы узлов сюжетной карты (графа ветвлений)
+        const NODE_TYPES = {
+            start: {
+                label: 'Начало / Завязка',
+                icon: 'play-circle',
+                cardBorder: 'border-sky-500/40',
+                headerBg: 'bg-sky-500/15 text-sky-300 border-b border-sky-500/20',
+                dotColor: 'bg-sky-400'
+            },
+            scene: {
+                label: 'Сюжетная веха / Сцена',
+                icon: 'bookmark',
+                cardBorder: 'border-amberaccent/40',
+                headerBg: 'bg-amberaccent/15 text-amberaccent border-b border-amberaccent/20',
+                dotColor: 'bg-amberaccent'
+            },
+            choice: {
+                label: 'Развилка / Выбор',
+                icon: 'git-fork',
+                cardBorder: 'border-purple-500/50',
+                headerBg: 'bg-purple-500/15 text-purple-300 border-b border-purple-500/25',
+                dotColor: 'bg-purple-400'
+            },
+            good_ending: {
+                label: 'Хорошая / Истинная концовка',
+                icon: 'sparkles',
+                cardBorder: 'border-emerald-500/50',
+                headerBg: 'bg-emerald-500/15 text-emerald-300 border-b border-emerald-500/25',
+                dotColor: 'bg-emerald-400'
+            },
+            bad_ending: {
+                label: 'Плохая концовка / Тупик',
+                icon: 'skull',
+                cardBorder: 'border-rose-600/60',
+                headerBg: 'bg-rose-600/20 text-rose-300 border-b border-rose-500/30',
+                dotColor: 'bg-rose-500'
+            },
+            secret_ending: {
+                label: 'Нейтральная / Скрытая концовка',
+                icon: 'eye',
+                cardBorder: 'border-cyan-400/50',
+                headerBg: 'bg-cyan-500/15 text-cyan-200 border-b border-cyan-500/25',
+                dotColor: 'bg-cyan-300'
+            }
+        };
+
+        // Демонстрационные данные при первом запуске
+        const DEFAULT_DATA = {
+            activeView: 'chapter', // 'chapter' | 'roster' | 'storymap'
+            activeChapterId: 'chap-1',
+            characters: [
+                {
+                    id: 'char-1',
+                    name: 'Алиса Морозова',
+                    role: 'Реставратор старинных архивов',
+                    bio: 'Обладает фотографической памятью и обострённым чувством справедливости. Приехала в туманный особняк для описи библиотеки, но оказалась втянута в череду загадочных событий.',
+                    avatar: ''
+                },
+                {
+                    id: 'char-2',
+                    name: 'Виктор Крон',
+                    role: 'Управляющий поместьем',
+                    bio: 'Сдержанный, педантичный человек, знающий каждый потайной ход в здании. Скрывает истинную причину исчезновения предыдущего владельца.',
+                    avatar: ''
+                },
+                {
+                    id: 'char-3',
+                    name: 'Елена Соколова',
+                    role: 'Врач и криминалист',
+                    bio: 'Давняя знакомая семьи. Скептически относится к мистическим слухам и ищет рациональное объяснение происходящему.',
+                    avatar: ''
+                }
+            ],
+            chapters: [
+                {
+                    id: 'chap-1',
+                    title: 'Глава 1. Письмо без обратного адреса',
+                    synopsis: 'Поздний осенний вечер. Герои собираются в главном зале поместья накануне шторма, который отрезает дорогу в город. В полночь в оранжерее обнаруживается первая загадка.',
+                    characterStates: [
+                        {
+                            characterId: 'char-1',
+                            status: 'Жив',
+                            note: 'Нашла связку старых ключей в каминном зале. Пока никому о них не рассказала.'
+                        },
+                        {
+                            characterId: 'char-2',
+                            status: 'Под подозрением',
+                            note: 'Утверждает, что телефонная линия оборвалась из-за грозы, но провода перерезаны.'
+                        },
+                        {
+                            characterId: 'char-3',
+                            status: 'Жив',
+                            note: 'Осматривает странный порошок, найденный у разбитого окна оранжереи.'
+                        }
+                    ],
+                    milestones: [
+                        {
+                            id: 'ms-1',
+                            title: 'Прибытие в поместье и ужин при свечах',
+                            type: 'plot',
+                            description: 'Знакомство с основными действующими лицами. Установление правил: мост размыт, помощи ждать неоткуда до утра.'
+                        },
+                        {
+                            id: 'ms-2',
+                            title: 'Дневник с вырванными страницами',
+                            type: 'clue',
+                            description: 'Если осмотреть письменный стол до полуночи, игрок находит шифр, указывающий на западное крыло.'
+                        },
+                        {
+                            id: 'ms-3',
+                            title: 'Кому доверить найденный ключ?',
+                            type: 'choice',
+                            description: 'Выбор между Виктором и Еленой определяет, кто станет напарником во второй главе.'
+                        }
+                    ]
+                }
+            ],
+            storyMap: {
+                panX: 60,
+                panY: 40,
+                zoom: 1,
+                nodes: [
+                    {
+                        id: 'node-1',
+                        type: 'start',
+                        title: 'Прибытие в туманный особняк',
+                        description: 'Мост размыт штормом. Герои заперты в поместье до рассвета.',
+                        chapterId: 'chap-1',
+                        x: 60,
+                        y: 180
+                    },
+                    {
+                        id: 'node-2',
+                        type: 'scene',
+                        title: 'Находка связки ключей',
+                        description: 'Алиса находит старые ключи у камина и замечает перерезанный провод телефона.',
+                        chapterId: 'chap-1',
+                        x: 380,
+                        y: 180
+                    },
+                    {
+                        id: 'node-3',
+                        type: 'choice',
+                        title: 'Кому доверить тайну ключа?',
+                        description: 'Критическая развилка первой главы: выбор союзника определяет выживание.',
+                        chapterId: 'chap-1',
+                        x: 700,
+                        y: 180
+                    },
+                    {
+                        id: 'node-4',
+                        type: 'bad_ending',
+                        title: 'Концовка: Ловушка в оранжерее',
+                        description: 'Неправильный выбор. Виктор заманивает Алису в закрытое крыло и запирает дверь снаружи.',
+                        chapterId: 'chap-1',
+                        x: 1060,
+                        y: 40
+                    },
+                    {
+                        id: 'node-5',
+                        type: 'scene',
+                        title: 'Ночное расследование с Еленой',
+                        description: 'Вместе с врачом удаётся расшифровать записи в дневнике и выйти на след.',
+                        chapterId: 'chap-1',
+                        x: 1060,
+                        y: 230
+                    },
+                    {
+                        id: 'node-6',
+                        type: 'good_ending',
+                        title: 'Истинный финал: Архив раскрыт',
+                        description: 'Улики собраны до рассвета, истинный виновник разоблачён.',
+                        chapterId: '',
+                        x: 1410,
+                        y: 160
+                    },
+                    {
+                        id: 'node-7',
+                        type: 'secret_ending',
+                        title: 'Скрытая концовка: Тень хранителя',
+                        description: 'Алиса решает сохранить тайну особняка и занимает место прежнего архивариуса.',
+                        chapterId: '',
+                        x: 1410,
+                        y: 340
+                    }
+                ],
+                edges: [
+                    { id: 'edge-1', from: 'node-1', to: 'node-2', label: 'Осмотреть зал' },
+                    { id: 'edge-2', from: 'node-2', to: 'node-3', label: 'Полночь' },
+                    { id: 'edge-3', from: 'node-3', to: 'node-4', label: 'Довериться Виктору (Ошибка)' },
+                    { id: 'edge-4', from: 'node-3', to: 'node-5', label: 'Рассказать Елене' },
+                    { id: 'edge-5', from: 'node-5', to: 'node-6', label: 'Передать улики полиции' },
+                    { id: 'edge-6', from: 'node-5', to: 'node-7', label: 'Сжечь дневник' }
+                ]
+            }
+        };
+
+        let appState = null;
+        let tempNewAvatarBase64 = '';
+        let activeProfileCharId = null;
+
+        // Переменные состояния для интерактивной сюжетной карты
+        let linkingSourceNodeId = null;
+        let activeEditNodeId = null;
+        let isPanningMap = false;
+        let panStartMouse = { x: 0, y: 0 };
+        let panStartOffset = { x: 0, y: 0 };
+        let draggingNodeId = null;
+        let dragNodeOffset = { x: 0, y: 0 };
+        let storyMapEventsInitialized = false;
+
+        // =========================================================================
+        // ИНИЦИАЛИЗАЦИЯ И СОХРАНЕНИЕ
+        // =========================================================================
+        function initApp() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    appState = JSON.parse(saved);
+                } catch (e) {
+                    console.error('Ошибка чтения localStorage, загружаем демо-данные', e);
+                    appState = JSON.parse(JSON.stringify(DEFAULT_DATA));
+                }
+            } else {
+                appState = JSON.parse(JSON.stringify(DEFAULT_DATA));
+                saveState(false);
+            }
+
+            // Обратная совместимость: если в сохранённом проекте ещё не было storyMap
+            if (!appState.storyMap || !Array.isArray(appState.storyMap.nodes)) {
+                appState.storyMap = JSON.parse(JSON.stringify(DEFAULT_DATA.storyMap));
+                saveState(false);
+            }
+
+            // Проверка валидности активной главы
+            if (appState.chapters.length > 0 && !appState.chapters.find(c => c.id === appState.activeChapterId)) {
+                appState.activeChapterId = appState.chapters[0].id;
+            }
+
+            setupMobileMenu();
+            setupStoryMapInteractions();
+            renderAll();
+        }
+
+        function saveState(updateTimestamp = true) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                if (updateTimestamp) {
+                    const now = new Date();
+                    const timeStr = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    document.getElementById('lastSavedTime').textContent = timeStr;
+                }
+            } catch (e) {
+                showToast('Ошибка сохранения: возможно, переполнена память браузера из-за больших картинок');
+            }
+        }
+
+        // =========================================================================
+        // УТИЛИТЫ (АВАТАРЫ, ЦВЕТА СТАТУСОВ, УВЕДОМЛЕНИЯ, СЖАТИЕ КАРТИНОК)
+        // =========================================================================
+        function getInitials(name) {
+            if (!name) return '?';
+            const parts = name.trim().split(/\s+/);
+            if (parts.length >= 2) {
+                return (parts[0][0] + parts[1][0]).toUpperCase();
+            }
+            return name.slice(0, 2).toUpperCase();
+        }
+
+        function getStatusStyle(statusText) {
+            const s = (statusText || '').toLowerCase().trim();
+            if (s.includes('мёртв') || s.includes('мертв') || s.includes('погиб')) {
+                return {
+                    badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+                    dot: 'bg-rose-500',
+                    border: 'border-rose-500/20'
+                };
+            }
+            if (s.includes('ранен') || s.includes('травм') || s.includes('болен') || s.includes('опасн')) {
+                return {
+                    badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+                    dot: 'bg-amber-400',
+                    border: 'border-amber-500/20'
+                };
+            }
+            if (s.includes('подозр') || s.includes('предат') || s.includes('враг') || s.includes('арест')) {
+                return {
+                    badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+                    dot: 'bg-purple-400',
+                    border: 'border-purple-500/20'
+                };
+            }
+            if (s.includes('пропал') || s.includes('исчез') || s.includes('неизвест')) {
+                return {
+                    badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+                    dot: 'bg-sky-400',
+                    border: 'border-sky-500/20'
+                };
+            }
+            if (s.includes('жив') || s.includes('здоров') || s.includes('союзн') || s.includes('безопас')) {
+                return {
+                    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+                    dot: 'bg-emerald-400',
+                    border: 'border-emerald-500/20'
+                };
+            }
+            // Нейтральный стиль для кастомных статусов
+            return {
+                badge: 'bg-slate-700/50 text-slate-200 border-slate-600/50',
+                dot: 'bg-amberaccent',
+                border: 'border-bordermuted'
+            };
+        }
+
+        // Сжатие загружаемого аватара до 256x256 чтобы не переполнять localStorage
+        function compressImageToBase64(file, callback) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 256;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > height) {
+                        if (width > maxSize) {
+                            height *= maxSize / width;
+                            width = maxSize;
+                        }
+                    } else {
+                        if (height > maxSize) {
+                            width *= maxSize / height;
+                            height = maxSize;
+                        }
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    callback(canvas.toDataURL('image/jpeg', 0.82));
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('translate-y-16', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-16', 'opacity-0');
+            }, 3000);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function showConfirm(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            const btn = document.getElementById('confirmActionBtn');
+            btn.onclick = () => {
+                closeModal('confirmModal');
+                onConfirm();
+            };
+            openModal('confirmModal');
+        }
+
+        // =========================================================================
+        // НАВИГАЦИЯ И УПРАВЛЕНИЕ ГЛАВАМИ
+        // =========================================================================
+        function switchView(view, chapterId = null) {
+            appState.activeView = view;
+            if (chapterId) {
+                appState.activeChapterId = chapterId;
+            }
+            saveState(false);
+            renderAll();
+            closeMobileSidebar();
+        }
+
+        function addNewChapter() {
+            const num = appState.chapters.length + 1;
+            const newChap = {
+                id: 'chap-' + Date.now(),
+                title: `Глава ${num}. Новая глава`,
+                synopsis: '',
+                characterStates: [],
+                milestones: []
+            };
+            appState.chapters.push(newChap);
+            appState.activeView = 'chapter';
+            appState.activeChapterId = newChap.id;
+            saveState();
+            renderAll();
+            showToast(`Создана «Глава ${num}»`);
+        }
+
+        function deleteCurrentChapter() {
+            if (appState.chapters.length <= 1) {
+                showToast('Нельзя удалить единственную главу');
+                return;
+            }
+            const chap = getCurrentChapter();
+            showConfirm(
+                'Удалить главу?',
+                `Вы действительно хотите удалить «${chap.title}»? Все вехи и статусы героев внутри этой главы будут стёрты.`,
+                () => {
+                    appState.chapters = appState.chapters.filter(c => c.id !== chap.id);
+                    appState.activeChapterId = appState.chapters[0].id;
+                    saveState();
+                    renderAll();
+                    showToast('Глава удалена');
+                }
+            );
+        }
+
+        function getCurrentChapter() {
+            return appState.chapters.find(c => c.id === appState.activeChapterId) || appState.chapters[0];
+        }
+
+        function updateChapterMeta(field, value) {
+            const chap = getCurrentChapter();
+            if (!chap) return;
+            chap[field] = value;
+            saveState();
+            if (field === 'title') {
+                renderSidebar();
+            }
+        }
+
+        // =========================================================================
+        // УПРАВЛЕНИЕ ПЕРСОНАЖАМИ ВНУТРИ ГЛАВЫ
+        // =========================================================================
+        function openAddCharToChapterModal() {
+            const chap = getCurrentChapter();
+            const existingIds = new Set(chap.characterStates.map(cs => cs.characterId));
+            const available = appState.characters.filter(c => !existingIds.has(c.id));
+
+            const container = document.getElementById('availableCharsContainer');
+            if (available.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-6 text-xs text-slate-400">
+                        Все существующие персонажи уже добавлены в эту главу.
+                    </div>
+                `;
+            } else {
+                container.innerHTML = available.map(char => `
+                    <button onclick="addCharacterToChapter('${char.id}')" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slatebg hover:bg-cardhover border border-bordermuted transition text-left group">
+                        <div class="flex items-center gap-3 min-w-0">
+                            ${renderAvatarHTML(char, 'w-9 h-9 text-xs')}
+                            <div class="truncate">
+                                <div class="text-sm font-medium text-slate-100 group-hover:text-amberaccent transition truncate">${escapeHtml(char.name)}</div>
+                                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(char.role || 'Без роли')}</div>
+                            </div>
+                        </div>
+                        <span class="text-xs text-amberaccent font-medium px-2 py-1 rounded-lg bg-amberaccent/10 shrink-0">+ Добавить</span>
+                    </button>
+                `).join('');
+            }
+            lucide.createIcons();
+            openModal('addCharToChapterModal');
+        }
+
+        function addCharacterToChapter(charId) {
+            const chap = getCurrentChapter();
+            if (!chap.characterStates.find(cs => cs.characterId === charId)) {
+                // Попробуем подтянуть последний известный статус из предыдущей главы, если есть
+                let inheritedStatus = 'Жив';
+                const currentIdx = appState.chapters.findIndex(c => c.id === chap.id);
+                for (let i = currentIdx - 1; i >= 0; i--) {
+                    const prevState = appState.chapters[i].characterStates.find(cs => cs.characterId === charId);
+                    if (prevState) {
+                        inheritedStatus = prevState.status;
+                        break;
+                    }
+                }
+
+                chap.characterStates.push({
+                    characterId: charId,
+                    status: inheritedStatus,
+                    note: ''
+                });
+                saveState();
+                renderChapterView();
+            }
+            closeModal('addCharToChapterModal');
+            showToast('Герой добавлен в главу');
+        }
+
+        function removeCharacterFromChapter(event, charId) {
+            event.stopPropagation();
+            const chap = getCurrentChapter();
+            chap.characterStates = chap.characterStates.filter(cs => cs.characterId !== charId);
+            saveState();
+            renderChapterView();
+            showToast('Герой убран из этой главы');
+        }
+
+        function updateChapterCharStatus(charId, newStatus) {
+            const chap = getCurrentChapter();
+            const entry = chap.characterStates.find(cs => cs.characterId === charId);
+            if (entry) {
+                entry.status = newStatus;
+                saveState();
+                renderChapterView();
+            }
+        }
+
+        function updateChapterCharNote(charId, newNote) {
+            const chap = getCurrentChapter();
+            const entry = chap.characterStates.find(cs => cs.characterId === charId);
+            if (entry) {
+                entry.note = newNote;
+                saveState();
+            }
+        }
+
+        // =========================================================================
+        // СОЗДАНИЕ И РЕДАКТИРОВАНИЕ ГЛОБАЛЬНЫХ ПЕРСОНАЖЕЙ (ДОСЬЕ)
+        // =========================================================================
+        function openCreateCharacterModal(addToCurrentChapter = false) {
+            document.getElementById('createCharForm').reset();
+            document.getElementById('createCharAddToCurrentChapter').value = addToCurrentChapter ? 'true' : 'false';
+            tempNewAvatarBase64 = '';
+            document.getElementById('newCharAvatarPreview').innerHTML = '?';
+            openModal('createCharacterModal');
+        }
+
+        function previewNewAvatar(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            compressImageToBase64(file, (base64) => {
+                tempNewAvatarBase64 = base64;
+                document.getElementById('newCharAvatarPreview').innerHTML = `<img src="${base64}" class="w-full h-full object-cover">`;
+            });
+        }
+
+        function handleCreateCharacter(event) {
+            event.preventDefault();
+            const name = document.getElementById('newCharName').value.trim();
+            if (!name) return;
+
+            const newChar = {
+                id: 'char-' + Date.now(),
+                name: name,
+                role: document.getElementById('newCharRole').value.trim(),
+                bio: document.getElementById('newCharBio').value.trim(),
+                avatar: tempNewAvatarBase64
+            };
+
+            appState.characters.push(newChar);
+
+            const addToChap = document.getElementById('createCharAddToCurrentChapter').value === 'true';
+            if (addToChap && appState.activeView === 'chapter') {
+                const chap = getCurrentChapter();
+                chap.characterStates.push({
+                    characterId: newChar.id,
+                    status: 'Жив',
+                    note: ''
+                });
+            }
+
+            saveState();
+            closeModal('createCharacterModal');
+            renderAll();
+            showToast(`Персонаж «${name}» создан`);
+        }
+
+        function openCharacterProfile(charId) {
+            const char = appState.characters.find(c => c.id === charId);
+            if (!char) return;
+            activeProfileCharId = charId;
+
+            document.getElementById('profileAvatarContainer').innerHTML = char.avatar
+                ? `<img src="${char.avatar}" class="w-full h-full object-cover">`
+                : `<span>${getInitials(char.name)}</span>`;
+
+            document.getElementById('profileNameInput').value = char.name;
+            document.getElementById('profileRoleInput').value = char.role || '';
+            document.getElementById('profileBioInput').value = char.bio || '';
+
+            document.getElementById('deleteGlobalCharBtn').onclick = () => {
+                showConfirm(
+                    'Удалить персонажа навсегда?',
+                    `Герой «${char.name}» будет удалён из общего списка и из всех глав.`,
+                    () => {
+                        appState.characters = appState.characters.filter(c => c.id !== charId);
+                        appState.chapters.forEach(chap => {
+                            chap.characterStates = chap.characterStates.filter(cs => cs.characterId !== charId);
+                        });
+                        saveState();
+                        closeModal('characterProfileModal');
+                        renderAll();
+                        showToast('Персонаж удалён');
+                    }
+                );
+            };
+
+            // Рендер хронологии статусов героя по всем главам
+            const timelineEl = document.getElementById('profileTimelineList');
+            const appearances = appState.chapters
+                .map((chap, idx) => {
+                    const state = chap.characterStates.find(cs => cs.characterId === charId);
+                    return state ? { chap, idx, state } : null;
+                })
+                .filter(Boolean);
+
+            if (appearances.length === 0) {
+                timelineEl.innerHTML = `<p class="text-xs text-slate-400 italic py-2">Этот персонаж пока не добавлен ни в одну главу.</p>`;
+            } else {
+                timelineEl.innerHTML = appearances.map(({ chap, idx, state }) => {
+                    const stStyle = getStatusStyle(state.status);
+                    return `
+                        <div class="p-3 rounded-xl bg-slatebg border border-bordermuted flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="space-y-1">
+                                <div class="text-xs font-medium text-slate-200">
+                                    <span class="text-amberaccent mr-1.5">Глава ${idx + 1}:</span>${escapeHtml(chap.title)}
+                                </div>
+                                ${state.note ? `<p class="text-xs text-slate-400">${escapeHtml(state.note)}</p>` : `<p class="text-[11px] text-slate-500 italic">Без заметок</p>`}
+                            </div>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${stStyle.badge} self-start sm:self-center shrink-0">
+                                <span class="w-1.5 h-1.5 rounded-full ${stStyle.dot}"></span>
+                                ${escapeHtml(state.status)}
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            lucide.createIcons();
+            openModal('characterProfileModal');
+        }
+
+        function updateGlobalCharField(field, value) {
+            const char = appState.characters.find(c => c.id === activeProfileCharId);
+            if (!char) return;
+            char[field] = value;
+            if (field === 'name' && !char.avatar) {
+                document.getElementById('profileAvatarContainer').innerHTML = `<span>${getInitials(value)}</span>`;
+            }
+            saveState();
+            renderAll();
+        }
+
+        function updateProfileAvatar(event) {
+            const file = event.target.files[0];
+            const char = appState.characters.find(c => c.id === activeProfileCharId);
+            if (!file || !char) return;
+
+            compressImageToBase64(file, (base64) => {
+                char.avatar = base64;
+                document.getElementById('profileAvatarContainer').innerHTML = `<img src="${base64}" class="w-full h-full object-cover">`;
+                saveState();
+                renderAll();
+                showToast('Портрет обновлён');
+            });
+        }
+
+        // =========================================================================
+        // СОБЫТИЯ И СЮЖЕТНЫЕ ВЕХИ ГЛАВЫ
+        // =========================================================================
+        function addMilestone() {
+            const chap = getCurrentChapter();
+            chap.milestones.push({
+                id: 'ms-' + Date.now(),
+                title: 'Новая сюжетная веха',
+                type: 'plot',
+                description: ''
+            });
+            saveState();
+            renderMilestones();
+        }
+
+        function updateMilestone(msId, field, value) {
+            const chap = getCurrentChapter();
+            const ms = chap.milestones.find(m => m.id === msId);
+            if (ms) {
+                ms[field] = value;
+                saveState();
+                if (field === 'type') renderMilestones();
+            }
+        }
+
+        function moveMilestone(index, direction) {
+            const chap = getCurrentChapter();
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= chap.milestones.length) return;
+            const temp = chap.milestones[index];
+            chap.milestones[index] = chap.milestones[targetIndex];
+            chap.milestones[targetIndex] = temp;
+            saveState();
+            renderMilestones();
+        }
+
+        function deleteMilestone(msId) {
+            const chap = getCurrentChapter();
+            chap.milestones = chap.milestones.filter(m => m.id !== msId);
+            saveState();
+            renderMilestones();
+        }
+
+        // =========================================================================
+        // ЭКСПОРТ / ИМПОРТ JSON
+        // =========================================================================
+        function exportToJSON() {
+            const dataStr = JSON.stringify(appState, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const date = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `novel-plot-${date}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Резервная копия скачана');
+        }
+
+        function importFromJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed.chapters || !parsed.characters) {
+                        throw new Error('Неверный формат файла');
+                    }
+                    appState = parsed;
+                    if (appState.chapters.length > 0) {
+                        appState.activeChapterId = appState.chapters[0].id;
+                    }
+                    saveState();
+                    renderAll();
+                    showToast('Проект успешно загружен из файла');
+                } catch (err) {
+                    showToast('Ошибка: повреждённый или неподходящий JSON-файл');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // =========================================================================
+        // РЕНДЕРИНГ ИНТЕРФЕЙСА
+        // =========================================================================
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function renderAvatarHTML(char, sizeClasses = 'w-12 h-12 text-sm') {
+            if (char.avatar) {
+                return `<div class="${sizeClasses} rounded-xl bg-slatebg border border-bordermuted overflow-hidden shrink-0">
+                    <img src="${char.avatar}" alt="${escapeHtml(char.name)}" class="w-full h-full object-cover">
+                </div>`;
+            }
+            return `<div class="${sizeClasses} rounded-xl bg-slatebg border border-bordermuted flex items-center justify-center font-bold text-amberaccent shrink-0">
+                ${getInitials(char.name)}
+            </div>`;
+        }
+
+        function renderAll() {
+            renderSidebar();
+            const mainContainer = document.getElementById('mainContainer');
+            const chapterView = document.getElementById('chapterView');
+            const rosterView = document.getElementById('rosterView');
+            const storyMapView = document.getElementById('storyMapView');
+
+            chapterView.classList.add('hidden');
+            rosterView.classList.add('hidden');
+            storyMapView.classList.add('hidden');
+            storyMapView.classList.remove('flex');
+
+            if (appState.activeView === 'storymap') {
+                // Для карты убираем ограничения ширины контейнера, чтобы полотно занимало весь экран
+                mainContainer.className = 'flex-1 min-w-0 w-full';
+                storyMapView.classList.remove('hidden');
+                storyMapView.classList.add('flex');
+                renderStoryMap();
+            } else {
+                mainContainer.className = 'flex-1 min-w-0 p-4 sm:p-6 lg:p-10 max-w-6xl mx-auto w-full';
+                if (appState.activeView === 'roster') {
+                    rosterView.classList.remove('hidden');
+                    renderRosterView();
+                } else {
+                    chapterView.classList.remove('hidden');
+                    renderChapterView();
+                }
+            }
+            lucide.createIcons();
+        }
+
+        function renderSidebar() {
+            // Бейдж количества героев и узлов карты
+            document.getElementById('rosterCountBadge').textContent = appState.characters.length;
+            document.getElementById('nodesCountBadge').textContent = (appState.storyMap?.nodes || []).length;
+
+            // Подсветка кнопки сюжетной карты
+            const navStoryMap = document.getElementById('nav-storymap');
+            if (appState.activeView === 'storymap') {
+                navStoryMap.classList.add('bg-amberaccent/15', 'text-amberaccent', 'border', 'border-amberaccent/30');
+                navStoryMap.classList.remove('text-slate-300', 'hover:bg-cardhover');
+            } else {
+                navStoryMap.classList.remove('bg-amberaccent/15', 'text-amberaccent', 'border', 'border-amberaccent/30');
+                navStoryMap.classList.add('text-slate-300', 'hover:bg-cardhover');
+            }
+
+            // Подсветка кнопки общего списка
+            const navRoster = document.getElementById('nav-roster');
+            if (appState.activeView === 'roster') {
+                navRoster.classList.add('bg-amberaccent/15', 'text-amberaccent', 'border', 'border-amberaccent/30');
+                navRoster.classList.remove('text-slate-300', 'hover:bg-cardhover');
+            } else {
+                navRoster.classList.remove('bg-amberaccent/15', 'text-amberaccent', 'border', 'border-amberaccent/30');
+                navRoster.classList.add('text-slate-300', 'hover:bg-cardhover');
+            }
+
+            // Список глав
+            const listEl = document.getElementById('chaptersNavList');
+            listEl.innerHTML = appState.chapters.map((chap, idx) => {
+                const isActive = appState.activeView === 'chapter' && appState.activeChapterId === chap.id;
+                return `
+                    <button onclick="switchView('chapter', '${chap.id}')" class="w-full text-left px-3 py-2.5 rounded-xl text-sm transition-all flex items-center gap-2.5 ${
+                        isActive 
+                        ? 'bg-amberaccent/15 text-amberaccent font-medium border border-amberaccent/30' 
+                        : 'text-slate-300 hover:bg-cardhover hover:text-white border border-transparent'
+                    }">
+                        <span class="text-xs font-mono opacity-60 shrink-0">${idx + 1}.</span>
+                        <span class="truncate">${escapeHtml(chap.title || `Глава ${idx + 1}`)}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderChapterView() {
+            const chap = getCurrentChapter();
+            if (!chap) return;
+            const chapIdx = appState.chapters.findIndex(c => c.id === chap.id);
+
+            document.getElementById('chapterIndexLabel').textContent = `Глава ${chapIdx + 1} из ${appState.chapters.length}`;
+            document.getElementById('chapterTitleInput').value = chap.title;
+            document.getElementById('chapterSynopsisInput').value = chap.synopsis || '';
+
+            // Рендер карточек персонажей в главе
+            const grid = document.getElementById('chapterCharactersGrid');
+            if (chap.characterStates.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-cardbg/50 border border-dashed border-bordermuted rounded-2xl p-8 text-center space-y-3">
+                        <div class="w-10 h-10 rounded-full bg-slatebg border border-bordermuted flex items-center justify-center mx-auto text-slate-400">
+                            <i data-lucide="users" class="w-5 h-5"></i>
+                        </div>
+                        <div class="text-sm text-slate-300">В этой главе пока нет действующих лиц</div>
+                        <p class="text-xs text-slate-400 max-w-md mx-auto">Добавьте персонажей из общего списка, чтобы отслеживать их состояние, улики и роль на этом отрезке сюжета.</p>
+                        <button onclick="openAddCharToChapterModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amberaccent/15 hover:bg-amberaccent/25 text-amberaccent border border-amberaccent/30 text-xs font-medium transition">
+                            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                            Добавить персонажа
+                        </button>
+                    </div>
+                `;
+            } else {
+                grid.innerHTML = chap.characterStates.map(cs => {
+                    const char = appState.characters.find(c => c.id === cs.characterId);
+                    if (!char) return '';
+                    const stStyle = getStatusStyle(cs.status);
+
+                    return `
+                        <div onclick="openCharacterProfile('${char.id}')" class="bg-cardbg hover:bg-cardhover/80 border ${stStyle.border} rounded-2xl p-4 shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3.5 group relative">
+                            
+                            <!-- Кнопка убрать из главы -->
+                            <button onclick="removeCharacterFromChapter(event, '${char.id}')" title="Убрать героя из этой главы" class="absolute top-3 right-3 p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 opacity-0 group-hover:opacity-100 transition">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+
+                            <!-- Верх: Аватар + Имя + Роль -->
+                            <div class="flex items-center gap-3 pr-6">
+                                ${renderAvatarHTML(char, 'w-12 h-12 text-sm')}
+                                <div class="min-w-0">
+                                    <h3 class="font-semibold text-slate-100 text-sm group-hover:text-amberaccent transition truncate">${escapeHtml(char.name)}</h3>
+                                    <p class="text-xs text-slate-400 truncate">${escapeHtml(char.role || 'Персонаж')}</p>
+                                </div>
+                            </div>
+
+                            <!-- Середина: Выбор или ввод статуса в рамках главы -->
+                            <div onclick="event.stopPropagation()" class="space-y-1.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Статус в главе</span>
+                                    <span class="w-2 h-2 rounded-full ${stStyle.dot}"></span>
+                                </div>
+                                
+                                <div class="relative flex items-center">
+                                    <input type="text" 
+                                        list="statusPresetsList" 
+                                        value="${escapeHtml(cs.status)}" 
+                                        onchange="updateChapterCharStatus('${char.id}', this.value)"
+                                        placeholder="Укажите статус..."
+                                        class="w-full px-3 py-1.5 rounded-xl text-xs font-medium border ${stStyle.badge} bg-slatebg/60 focus:outline-none focus:border-amberaccent transition"
+                                    >
+                                </div>
+                            </div>
+
+                            <!-- Низ: Заметка по персонажу в этой главе -->
+                            <div onclick="event.stopPropagation()">
+                                <textarea 
+                                    rows="2" 
+                                    oninput="updateChapterCharNote('${char.id}', this.value)"
+                                    placeholder="Заметка в главе: состояние, улики, мотивы..." 
+                                    class="w-full bg-slatebg/70 border border-bordermuted/70 focus:border-amberaccent rounded-xl px-3 py-2 text-xs text-slate-300 placeholder-slate-500 focus:outline-none resize-none transition"
+                                >${escapeHtml(cs.note)}</textarea>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            renderMilestones();
+            lucide.createIcons();
+        }
+
+        function renderMilestones() {
+            const chap = getCurrentChapter();
+            const listEl = document.getElementById('milestonesList');
+
+            if (chap.milestones.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-cardbg/40 border border-dashed border-bordermuted rounded-2xl p-6 text-center text-xs text-slate-400">
+                        Сюжетных вех пока нет. Нажмите «Добавить веху», чтобы наметить ключевые сцены и развилки.
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = chap.milestones.map((ms, idx) => {
+                const typeObj = MILESTONE_TYPES.find(t => t.id === ms.type) || MILESTONE_TYPES[0];
+                return `
+                    <div class="bg-cardbg border border-bordermuted rounded-2xl p-4 sm:p-5 transition hover:border-slate-700 flex flex-col sm:flex-row gap-4 items-start">
+                        <!-- Порядковый номер и стрелки -->
+                        <div class="flex sm:flex-col items-center gap-1 shrink-0 text-slate-500">
+                            <button onclick="moveMilestone(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 hover:text-amberaccent disabled:opacity-25 transition" title="Выше">
+                                <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                            </button>
+                            <span class="text-xs font-mono font-semibold text-slate-400">#${idx + 1}</span>
+                            <button onclick="moveMilestone(${idx}, 1)" ${idx === chap.milestones.length - 1 ? 'disabled' : ''} class="p-1 hover:text-amberaccent disabled:opacity-25 transition" title="Ниже">
+                                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <!-- Контент вехи -->
+                        <div class="flex-1 w-full space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <input type="text" value="${escapeHtml(ms.title)}" oninput="updateMilestone('${ms.id}', 'title', this.value)" placeholder="Название сцены или события..." class="flex-1 min-w-[200px] font-semibold text-sm text-slate-100 seamless-input rounded-lg px-2 py-1 -mx-2">
+                                
+                                <div class="flex items-center gap-2">
+                                    <select onchange="updateMilestone('${ms.id}', 'type', this.value)" class="text-xs font-medium px-2.5 py-1 rounded-lg border ${typeObj.badgeClass} bg-slatebg focus:outline-none cursor-pointer">
+                                        ${MILESTONE_TYPES.map(t => `<option value="${t.id}" ${t.id === ms.type ? 'selected' : ''} class="bg-cardbg text-slate-200">${t.label}</option>`).join('')}
+                                    </select>
+
+                                    <button onclick="deleteMilestone('${ms.id}')" class="p-1.5 text-slate-500 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition" title="Удалить веху">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <textarea rows="2" oninput="updateMilestone('${ms.id}', 'description', this.value)" placeholder="Что происходит в этой сцене, какие условия или последствия..." class="w-full text-xs text-slate-300 leading-relaxed seamless-input rounded-lg px-2 py-1.5 -mx-2 resize-none">${escapeHtml(ms.description)}</textarea>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function renderRosterView() {
+            const grid = document.getElementById('rosterGrid');
+            if (appState.characters.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-cardbg border border-dashed border-bordermuted rounded-2xl p-10 text-center space-y-3">
+                        <p class="text-sm text-slate-300">Список персонажей пуст</p>
+                        <button onclick="openCreateCharacterModal(false)" class="px-4 py-2 rounded-xl bg-amberaccent text-slatebg text-xs font-semibold">Создать первого героя</button>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = appState.characters.map(char => {
+                // Находим последний актуальный статус героя по последней главе, где он участвует
+                let lastStatus = null;
+                for (let i = appState.chapters.length - 1; i >= 0; i--) {
+                    const found = appState.chapters[i].characterStates.find(cs => cs.characterId === char.id);
+                    if (found) {
+                        lastStatus = found.status;
+                        break;
+                    }
+                }
+                const stStyle = lastStatus ? getStatusStyle(lastStatus) : null;
+
+                return `
+                    <div onclick="openCharacterProfile('${char.id}')" class="bg-cardbg hover:bg-cardhover border border-bordermuted rounded-2xl p-5 transition cursor-pointer flex flex-col justify-between gap-4 group">
+                        <div class="flex items-start gap-3.5">
+                            ${renderAvatarHTML(char, 'w-14 h-14 text-base')}
+                            <div class="min-w-0 flex-1">
+                                <h3 class="font-semibold text-slate-100 text-base group-hover:text-amberaccent transition truncate">${escapeHtml(char.name)}</h3>
+                                <p class="text-xs text-amberaccent/90 truncate mt-0.5">${escapeHtml(char.role || 'Роль не указана')}</p>
+                                <p class="text-xs text-slate-400 line-clamp-2 mt-2 leading-relaxed">${escapeHtml(char.bio || 'Описание пока не добавлено.')}</p>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-bordermuted/70 flex items-center justify-between text-xs">
+                            <span class="text-slate-500">Текущий статус:</span>
+                            ${lastStatus 
+                                ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-medium border ${stStyle.badge}">
+                                    <span class="w-1.5 h-1.5 rounded-full ${stStyle.dot}"></span>
+                                    ${escapeHtml(lastStatus)}
+                                   </span>`
+                                : `<span class="text-slate-500 italic">Не задействован</span>`
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =========================================================================
+        // МОБИЛЬНОЕ МЕНЮ
+        // =========================================================================
+        function setupMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            
+            document.getElementById('mobileMenuBtn').onclick = () => {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            };
+
+            document.getElementById('closeSidebarBtn').onclick = closeMobileSidebar;
+            overlay.onclick = closeMobileSidebar;
+        }
+
+        function closeMobileSidebar() {
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+            document.getElementById('sidebarOverlay').classList.add('hidden');
+        }
+
+        // =========================================================================
+        // ИНТЕРАКТИВНАЯ СЮЖЕТНАЯ КАРТА (ГРАФ ВЕТВЛЕНИЙ)
+        // =========================================================================
+        function setupStoryMapInteractions() {
+            if (storyMapEventsInitialized) return;
+            storyMapEventsInitialized = true;
+
+            const viewport = document.getElementById('storyMapViewport');
+
+            // Начало панорамирования холста (перетаскивание фона)
+            viewport.addEventListener('pointerdown', (e) => {
+                // Игнорируем, если кликнули по карточке узла или интерактивным элементам
+                if (e.target.closest('.story-node-card') || e.target.closest('.edge-label-pill')) return;
+                isPanningMap = true;
+                panStartMouse = { x: e.clientX, y: e.clientY };
+                panStartOffset = { x: appState.storyMap.panX, y: appState.storyMap.panY };
+                viewport.setPointerCapture(e.pointerId);
+            });
+
+            viewport.addEventListener('pointermove', (e) => {
+                if (draggingNodeId) {
+                    const node = appState.storyMap.nodes.find(n => n.id === draggingNodeId);
+                    if (!node) return;
+                    const rect = viewport.getBoundingClientRect();
+                    const zoom = appState.storyMap.zoom;
+                    const worldX = (e.clientX - rect.left - appState.storyMap.panX) / zoom;
+                    const worldY = (e.clientY - rect.top - appState.storyMap.panY) / zoom;
+
+                    node.x = Math.max(0, Math.min(3700, Math.round(worldX - dragNodeOffset.x)));
+                    node.y = Math.max(0, Math.min(3800, Math.round(worldY - dragNodeOffset.y)));
+
+                    const nodeEl = document.getElementById(`story-node-${node.id}`);
+                    if (nodeEl) {
+                        nodeEl.style.left = node.x + 'px';
+                        nodeEl.style.top = node.y + 'px';
+                    }
+                    renderStoryMapEdges();
+                    return;
+                }
+
+                if (isPanningMap) {
+                    appState.storyMap.panX = panStartOffset.x + (e.clientX - panStartMouse.x);
+                    appState.storyMap.panY = panStartOffset.y + (e.clientY - panStartMouse.y);
+                    applyStoryMapTransform();
+                }
+            });
+
+            const endPointerAction = () => {
+                if (draggingNodeId) {
+                    draggingNodeId = null;
+                    saveState();
+                }
+                if (isPanningMap) {
+                    isPanningMap = false;
+                    saveState(false);
+                }
+            };
+
+            viewport.addEventListener('pointerup', endPointerAction);
+            viewport.addEventListener('pointercancel', endPointerAction);
+
+            // Масштабирование колесом мыши относительно курсора
+            viewport.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.1 : -0.1;
+                zoomStoryMap(delta, e.clientX, e.clientY);
+            }, { passive: false });
+
+            // Отмена режима связывания по Escape
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && linkingSourceNodeId) {
+                    cancelLinkingMode();
+                }
+            });
+        }
+
+        function applyStoryMapTransform() {
+            const world = document.getElementById('storyMapWorld');
+            const viewport = document.getElementById('storyMapViewport');
+            const { panX, panY, zoom } = appState.storyMap;
+
+            world.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+            // Синхронизируем сетку фона с масштабом и сдвигом
+            viewport.style.backgroundPosition = `${panX}px ${panY}px`;
+            viewport.style.backgroundSize = `${24 * zoom}px ${24 * zoom}px`;
+            document.getElementById('zoomLevelLabel').textContent = `${Math.round(zoom * 100)}%`;
+        }
+
+        function zoomStoryMap(delta, clientX = null, clientY = null) {
+            const viewport = document.getElementById('storyMapViewport');
+            const rect = viewport.getBoundingClientRect();
+            const oldZoom = appState.storyMap.zoom;
+            const newZoom = Math.max(0.35, Math.min(1.8, +(oldZoom + delta).toFixed(2)));
+            if (oldZoom === newZoom) return;
+
+            const pivotX = clientX !== null ? (clientX - rect.left) : rect.width / 2;
+            const pivotY = clientY !== null ? (clientY - rect.top) : rect.height / 2;
+
+            appState.storyMap.panX = pivotX - (pivotX - appState.storyMap.panX) * (newZoom / oldZoom);
+            appState.storyMap.panY = pivotY - (pivotY - appState.storyMap.panY) * (newZoom / oldZoom);
+            appState.storyMap.zoom = newZoom;
+
+            applyStoryMapTransform();
+            saveState(false);
+        }
+
+        function resetStoryMapView() {
+            appState.storyMap.panX = 40;
+            appState.storyMap.panY = 40;
+            appState.storyMap.zoom = 1;
+            applyStoryMapTransform();
+            saveState(false);
+        }
+
+        function addStoryNode(defaultType = 'scene') {
+            const viewport = document.getElementById('storyMapViewport');
+            const rect = viewport.getBoundingClientRect();
+            const zoom = appState.storyMap.zoom;
+
+            // Размещаем новый узел в центре текущей видимой области холста
+            const centerX = Math.max(40, Math.round(((rect.width / 2) - appState.storyMap.panX) / zoom - 130));
+            const centerY = Math.max(40, Math.round(((rect.height / 2) - appState.storyMap.panY) / zoom - 70));
+
+            const newNode = {
+                id: 'node-' + Date.now(),
+                type: defaultType,
+                title: 'Новая развилка сюжета',
+                description: 'Опишите сцену, выбор или его последствия...',
+                chapterId: appState.activeChapterId || '',
+                x: centerX + Math.floor(Math.random() * 30),
+                y: centerY + Math.floor(Math.random() * 30)
+            };
+
+            appState.storyMap.nodes.push(newNode);
+            saveState();
+            renderSidebar();
+            renderStoryMap();
+            openEditStoryNodeModal(newNode.id);
+        }
+
+        function startLinkingFromNode(event, nodeId) {
+            event.stopPropagation();
+            if (linkingSourceNodeId === nodeId) {
+                cancelLinkingMode();
+                return;
+            }
+            linkingSourceNodeId = nodeId;
+            const sourceNode = appState.storyMap.nodes.find(n => n.id === nodeId);
+            document.getElementById('linkingModeText').textContent = `Связь от «${sourceNode?.title || 'Узел'}»: кликните по целевому узлу...`;
+            document.getElementById('linkingModeBanner').classList.remove('hidden');
+            renderStoryMapNodes();
+        }
+
+        function cancelLinkingMode() {
+            linkingSourceNodeId = null;
+            document.getElementById('linkingModeBanner').classList.add('hidden');
+            renderStoryMapNodes();
+        }
+
+        function handleNodeClick(event, targetNodeId) {
+            if (!linkingSourceNodeId) return;
+            event.stopPropagation();
+
+            if (linkingSourceNodeId === targetNodeId) {
+                showToast('Нельзя связать узел с самим собой');
+                return;
+            }
+
+            const exists = appState.storyMap.edges.some(
+                e => e.from === linkingSourceNodeId && e.to === targetNodeId
+            );
+            if (exists) {
+                showToast('Связь между этими узлами уже существует');
+                cancelLinkingMode();
+                return;
+            }
+
+            const newEdge = {
+                id: 'edge-' + Date.now(),
+                from: linkingSourceNodeId,
+                to: targetNodeId,
+                label: 'Выбор / Переход'
+            };
+            appState.storyMap.edges.push(newEdge);
+            cancelLinkingMode();
+            saveState();
+            renderStoryMapEdges();
+            showToast('Ветка создана! Нажмите на подпись линии, чтобы задать текст выбора');
+        }
+
+        function editEdgeLabel(edgeId) {
+            const edge = appState.storyMap.edges.find(e => e.id === edgeId);
+            if (!edge) return;
+            const pill = document.getElementById(`edge-pill-${edgeId}`);
+            if (!pill) return;
+
+            pill.innerHTML = `
+                <input type="text" id="edge-input-${edgeId}" value="${escapeHtml(edge.label)}" 
+                    class="bg-slatebg text-slate-100 border border-amberaccent rounded-md px-2 py-0.5 text-[11px] w-36 focus:outline-none"
+                    placeholder="Текст выбора..."
+                >
+                <button onclick="deleteEdge('${edgeId}')" title="Удалить связь" class="text-rose-400 hover:text-rose-300 ml-1 p-0.5">
+                    <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
+            `;
+            lucide.createIcons();
+            const input = document.getElementById(`edge-input-${edgeId}`);
+            input.focus();
+            input.select();
+
+            const commit = () => {
+                edge.label = input.value.trim() || 'Далее';
+                saveState();
+                renderStoryMapEdges();
+            };
+
+            input.addEventListener('blur', () => setTimeout(commit, 120));
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') commit();
+                if (e.key === 'Escape') renderStoryMapEdges();
+            });
+        }
+
+        function deleteEdge(edgeId) {
+            appState.storyMap.edges = appState.storyMap.edges.filter(e => e.id !== edgeId);
+            saveState();
+            renderStoryMapEdges();
+            if (activeEditNodeId) renderEditNodeModalEdges();
+            showToast('Связь удалена');
+        }
+
+        // Модальное окно редактирования узла
+        function openEditStoryNodeModal(nodeId) {
+            const node = appState.storyMap.nodes.find(n => n.id === nodeId);
+            if (!node) return;
+            activeEditNodeId = nodeId;
+
+            document.getElementById('editNodeTitle').value = node.title;
+            document.getElementById('editNodeDesc').value = node.description || '';
+
+            const typeSelect = document.getElementById('editNodeType');
+            typeSelect.innerHTML = Object.entries(NODE_TYPES)
+                .map(([key, cfg]) => `<option value="${key}" ${key === node.type ? 'selected' : ''}>${cfg.label}</option>`)
+                .join('');
+
+            const chapSelect = document.getElementById('editNodeChapter');
+            chapSelect.innerHTML = `<option value="">— Без привязки к главе —</option>` +
+                appState.chapters.map((c, idx) => `<option value="${c.id}" ${c.id === node.chapterId ? 'selected' : ''}>Глава ${idx + 1}: ${escapeHtml(c.title)}</option>`).join('');
+
+            renderEditNodeModalEdges();
+            lucide.createIcons();
+            openModal('editStoryNodeModal');
+        }
+
+        function updateActiveNodeField(field, value) {
+            const node = appState.storyMap.nodes.find(n => n.id === activeEditNodeId);
+            if (!node) return;
+            node[field] = value;
+            saveState();
+            renderStoryMap();
+        }
+
+        function renderEditNodeModalEdges() {
+            const listEl = document.getElementById('editNodeEdgesList');
+            const outgoing = appState.storyMap.edges.filter(e => e.from === activeEditNodeId);
+            const otherNodes = appState.storyMap.nodes.filter(n => n.id !== activeEditNodeId);
+
+            if (outgoing.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-500 italic">Исходящих веток пока нет (это конечная точка или тупик).</p>`;
+                return;
+            }
+
+            listEl.innerHTML = outgoing.map(edge => `
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-slatebg border border-bordermuted rounded-xl p-2">
+                    <input type="text" value="${escapeHtml(edge.label)}" oninput="updateEdgeField('${edge.id}', 'label', this.value)" placeholder="Условие / Выбор..." class="flex-1 px-2.5 py-1 rounded-lg bg-cardbg border border-bordermuted text-xs text-slate-100 focus:outline-none focus:border-amberaccent">
+                    <span class="text-slate-500 text-xs hidden sm:inline">→</span>
+                    <select onchange="updateEdgeField('${edge.id}', 'to', this.value)" class="flex-1 px-2.5 py-1 rounded-lg bg-cardbg border border-bordermuted text-xs text-slate-200 focus:outline-none focus:border-amberaccent">
+                        ${otherNodes.map(n => `<option value="${n.id}" ${n.id === edge.to ? 'selected' : ''}>${escapeHtml(n.title)}</option>`).join('')}
+                    </select>
+                    <button onclick="deleteEdge('${edge.id}')" class="p-1.5 text-slate-400 hover:text-rose-400 self-end sm:self-center" title="Удалить переход">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function updateEdgeField(edgeId, field, value) {
+            const edge = appState.storyMap.edges.find(e => e.id === edgeId);
+            if (!edge) return;
+            edge[field] = value;
+            saveState();
+            renderStoryMapEdges();
+        }
+
+        function addOutgoingEdgeFromModal() {
+            const target = appState.storyMap.nodes.find(n => n.id !== activeEditNodeId);
+            if (!target) {
+                showToast('Создайте хотя бы ещё один узел на карте, чтобы связать их');
+                return;
+            }
+            appState.storyMap.edges.push({
+                id: 'edge-' + Date.now(),
+                from: activeEditNodeId,
+                to: target.id,
+                label: 'Новый выбор'
+            });
+            saveState();
+            renderEditNodeModalEdges();
+            renderStoryMapEdges();
+        }
+
+        function deleteActiveStoryNode() {
+            const node = appState.storyMap.nodes.find(n => n.id === activeEditNodeId);
+            if (!node) return;
+            showConfirm(
+                'Удалить узел с карты?',
+                `Узел «${node.title}» и все связанные с ним ветки будут удалены.`,
+                () => {
+                    appState.storyMap.nodes = appState.storyMap.nodes.filter(n => n.id !== activeEditNodeId);
+                    appState.storyMap.edges = appState.storyMap.edges.filter(
+                        e => e.from !== activeEditNodeId && e.to !== activeEditNodeId
+                    );
+                    saveState();
+                    closeModal('editStoryNodeModal');
+                    renderSidebar();
+                    renderStoryMap();
+                    showToast('Узел удалён');
+                }
+            );
+        }
+
+        // Автоматическая иерархическая раскладка дерева ветвлений (сверху вниз или слева направо)
+        function autoLayoutStoryMap(direction = 'LR') {
+            const nodes = appState.storyMap.nodes;
+            const edges = appState.storyMap.edges;
+            if (nodes.length === 0) return;
+
+            const inDegree = {};
+            const adj = {};
+            nodes.forEach(n => {
+                inDegree[n.id] = 0;
+                adj[n.id] = [];
+            });
+            edges.forEach(e => {
+                if (adj[e.from] && inDegree[e.to] !== undefined) {
+                    adj[e.from].push(e.to);
+                    inDegree[e.to]++;
+                }
+            });
+
+            // Определяем глубину (уровень) каждого узла от корневых вершин
+            const level = {};
+            const queue = nodes.filter(n => inDegree[n.id] === 0).map(n => n.id);
+            if (queue.length === 0) queue.push(nodes[0].id);
+
+            queue.forEach(id => { level[id] = 0; });
+
+            let head = 0;
+            while (head < queue.length) {
+                const curr = queue[head++];
+                const currLvl = level[curr] || 0;
+                (adj[curr] || []).forEach(nextId => {
+                    if (level[nextId] === undefined || level[nextId] < currLvl + 1) {
+                        // Защита от бесконечных циклов
+                        if (currLvl + 1 <= nodes.length) {
+                            level[nextId] = currLvl + 1;
+                            queue.push(nextId);
+                        }
+                    }
+                });
+            }
+
+            // Несвязанные узлы ставим на 0 уровень
+            nodes.forEach(n => {
+                if (level[n.id] === undefined) level[n.id] = 0;
+            });
+
+            // Группируем по уровням
+            const layers = {};
+            nodes.forEach(n => {
+                const l = level[n.id];
+                if (!layers[l]) layers[l] = [];
+                layers[l].push(n);
+            });
+
+            Object.keys(layers).sort((a, b) => a - b).forEach(lvlKey => {
+                const lvl = Number(lvlKey);
+                const layerNodes = layers[lvl];
+                layerNodes.forEach((node, idx) => {
+                    if (direction === 'LR') {
+                        node.x = 60 + lvl * 350;
+                        node.y = 60 + idx * 210;
+                    } else {
+                        node.x = 60 + idx * 310;
+                        node.y = 60 + lvl * 230;
+                    }
+                });
+            });
+
+            appState.storyMap.panX = 30;
+            appState.storyMap.panY = 30;
+            appState.storyMap.zoom = 0.9;
+            saveState();
+            renderStoryMap();
+            showToast(direction === 'LR' ? 'Дерево выровнено слева направо' : 'Дерево выровнено сверху вниз');
+        }
+
+        function renderStoryMap() {
+            applyStoryMapTransform();
+            renderStoryMapNodes();
+            renderStoryMapEdges();
+        }
+
+        function renderStoryMapNodes() {
+            const layer = document.getElementById('storyMapNodesLayer');
+            layer.innerHTML = appState.storyMap.nodes.map(node => {
+                const cfg = NODE_TYPES[node.type] || NODE_TYPES.scene;
+                const chapIdx = node.chapterId ? appState.chapters.findIndex(c => c.id === node.chapterId) : -1;
+                const chapLabel = chapIdx >= 0 ? `Глава ${chapIdx + 1}` : null;
+
+                const isLinkingSource = linkingSourceNodeId === node.id;
+                const isLinkingTargetCandidate = linkingSourceNodeId && linkingSourceNodeId !== node.id;
+
+                return `
+                    <div id="story-node-${node.id}"
+                        onpointerdown="startDraggingNode(event, '${node.id}')"
+                        onclick="handleNodeClick(event, '${node.id}')"
+                        style="left: ${node.x}px; top: ${node.y}px; width: 264px;"
+                        class="story-node-card absolute bg-cardbg border ${cfg.cardBorder} rounded-2xl shadow-xl transition-shadow flex flex-col overflow-hidden ${
+                            isLinkingSource ? 'ring-2 ring-amberaccent shadow-amberaccent/20' : ''
+                        } ${
+                            isLinkingTargetCandidate ? 'cursor-crosshair hover:ring-2 hover:ring-amberaccent' : 'cursor-grab active:cursor-grabbing'
+                        }"
+                    >
+                        <!-- Цветная шапка типа узла -->
+                        <div class="px-3.5 py-2 ${cfg.headerBg} flex items-center justify-between gap-2 text-[11px] font-semibold">
+                            <span class="flex items-center gap-1.5 truncate">
+                                <i data-lucide="${cfg.icon}" class="w-3.5 h-3.5 shrink-0"></i>
+                                <span class="truncate">${cfg.label}</span>
+                            </span>
+                            ${chapLabel ? `<span class="px-1.5 py-0.5 rounded bg-slatebg/70 text-[10px] font-mono shrink-0">${chapLabel}</span>` : ''}
+                        </div>
+
+                        <!-- Тело узла -->
+                        <div class="p-3.5 space-y-1.5 bg-cardbg">
+                            <h4 class="font-semibold text-sm text-slate-100 leading-snug">${escapeHtml(node.title)}</h4>
+                            ${node.description ? `<p class="text-xs text-slate-400 line-clamp-3 leading-relaxed">${escapeHtml(node.description)}</p>` : ''}
+                        </div>
+
+                        <!-- Панель действий узла -->
+                        <div class="px-3 py-2 bg-[#161a24] border-t border-bordermuted/80 flex items-center justify-between gap-2">
+                            <button onclick="startLinkingFromNode(event, '${node.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition flex items-center gap-1 ${
+                                isLinkingSource 
+                                ? 'bg-amberaccent text-slatebg' 
+                                : 'bg-slatebg hover:bg-cardhover text-amberaccent border border-bordermuted'
+                            }">
+                                <i data-lucide="link" class="w-3 h-3"></i>
+                                ${isLinkingSource ? 'Отмена' : 'Связать'}
+                            </button>
+
+                            <button onclick="event.stopPropagation(); openEditStoryNodeModal('${node.id}')" class="px-2.5 py-1 rounded-lg bg-slatebg hover:bg-cardhover text-slate-300 hover:text-white border border-bordermuted text-[11px] font-medium transition flex items-center gap-1">
+                                <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
+                                Изменить
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function startDraggingNode(event, nodeId) {
+            if (linkingSourceNodeId) return;
+            if (event.target.closest('button')) return;
+            event.stopPropagation();
+
+            const node = appState.storyMap.nodes.find(n => n.id === nodeId);
+            if (!node) return;
+
+            const viewport = document.getElementById('storyMapViewport');
+            const rect = viewport.getBoundingClientRect();
+            const zoom = appState.storyMap.zoom;
+            const worldX = (event.clientX - rect.left - appState.storyMap.panX) / zoom;
+            const worldY = (event.clientY - rect.top - appState.storyMap.panY) / zoom;
+
+            draggingNodeId = nodeId;
+            dragNodeOffset = {
+                x: worldX - node.x,
+                y: worldY - node.y
+            };
+        }
+
+        function renderStoryMapEdges() {
+            const pathsGroup = document.getElementById('edgesPathsGroup');
+            const labelsLayer = document.getElementById('edgesLabelsLayer');
+
+            let svgHTML = '';
+            let labelsHTML = '';
+
+            appState.storyMap.edges.forEach(edge => {
+                const fromNode = appState.storyMap.nodes.find(n => n.id === edge.from);
+                const toNode = appState.storyMap.nodes.find(n => n.id === edge.to);
+                if (!fromNode || !toNode) return;
+
+                const fromEl = document.getElementById(`story-node-${fromNode.id}`);
+                const toEl = document.getElementById(`story-node-${toNode.id}`);
+
+                const w1 = fromEl ? fromEl.offsetWidth : 264;
+                const h1 = fromEl ? fromEl.offsetHeight : 145;
+                const w2 = toEl ? toEl.offsetWidth : 264;
+                const h2 = toEl ? toEl.offsetHeight : 145;
+
+                // Выбираем точки крепления (горизонтальные или вертикальные в зависимости от взаимного расположения)
+                const dx = (toNode.x + w2 / 2) - (fromNode.x + w1 / 2);
+                const dy = (toNode.y + h2 / 2) - (fromNode.y + h1 / 2);
+
+                let x1, y1, x2, y2, pathD;
+
+                if (Math.abs(dx) >= Math.abs(dy)) {
+                    // Горизонтальное соединение (справа -> налево или наоборот)
+                    if (dx >= 0) {
+                        x1 = fromNode.x + w1;
+                        y1 = fromNode.y + h1 / 2;
+                        x2 = toNode.x;
+                        y2 = toNode.y + h2 / 2;
+                    } else {
+                        x1 = fromNode.x;
+                        y1 = fromNode.y + h1 / 2;
+                        x2 = toNode.x + w2;
+                        y2 = toNode.y + h2 / 2;
+                    }
+                    const ctrlOffset = Math.max(55, Math.abs(x2 - x1) * 0.45);
+                    const dir = x2 >= x1 ? 1 : -1;
+                    pathD = `M ${x1} ${y1} C ${x1 + ctrlOffset * dir} ${y1}, ${x2 - ctrlOffset * dir} ${y2}, ${x2} ${y2}`;
+                } else {
+                    // Вертикальное соединение (снизу -> вверх)
+                    if (dy >= 0) {
+                        x1 = fromNode.x + w1 / 2;
+                        y1 = fromNode.y + h1;
+                        x2 = toNode.x + w2 / 2;
+                        y2 = toNode.y;
+                    } else {
+                        x1 = fromNode.x + w1 / 2;
+                        y1 = fromNode.y;
+                        x2 = toNode.x + w2 / 2;
+                        y2 = toNode.y + h2;
+                    }
+                    const ctrlOffset = Math.max(55, Math.abs(y2 - y1) * 0.45);
+                    const dir = y2 >= y1 ? 1 : -1;
+                    pathD = `M ${x1} ${y1} C ${x1} ${y1 + ctrlOffset * dir}, ${x2} ${y2 - ctrlOffset * dir}, ${x2} ${y2}`;
+                }
+
+                // Подсветка цвета линии в зависимости от типа целевого узла (плохая/хорошая концовка)
+                let strokeColor = '#64748b';
+                let markerUrl = 'url(#arrow-default)';
+                let pillBorder = 'border-bordermuted text-slate-200';
+
+                if (toNode.type === 'bad_ending') {
+                    strokeColor = '#f43f5e';
+                    markerUrl = 'url(#arrow-danger)';
+                    pillBorder = 'border-rose-500/40 text-rose-200';
+                } else if (toNode.type === 'good_ending') {
+                    strokeColor = '#10b981';
+                    markerUrl = 'url(#arrow-success)';
+                    pillBorder = 'border-emerald-500/40 text-emerald-200';
+                } else if (fromNode.type === 'choice') {
+                    strokeColor = '#d4a359';
+                    markerUrl = 'url(#arrow-amber)';
+                    pillBorder = 'border-amberaccent/40 text-amber-200';
+                }
+
+                svgHTML += `<path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="2.2" marker-end="${markerUrl}" opacity="0.85" />`;
+
+                const midX = (x1 + x2) / 2;
+                const midY = (y1 + y2) / 2;
+
+                labelsHTML += `
+                    <div id="edge-pill-${edge.id}"
+                        onclick="event.stopPropagation(); editEdgeLabel('${edge.id}')"
+                        style="left: ${midX}px; top: ${midY}px; transform: translate(-50%, -50%);"
+                        title="Нажмите, чтобы изменить подпись выбора или удалить связь"
+                        class="edge-label-pill pointer-events-auto absolute px-2.5 py-1 rounded-full bg-cardbg/95 hover:bg-cardhover border ${pillBorder} text-[11px] font-medium shadow-md cursor-pointer whitespace-nowrap transition flex items-center gap-1"
+                    >
+                        <span>${escapeHtml(edge.label || 'Выбор')}</span>
+                    </div>
+                `;
+            });
+
+            pathsGroup.innerHTML = svgHTML;
+            labelsLayer.innerHTML = labelsHTML;
+        }
+
+        // Список подсказок для поля статуса
+        window.addEventListener('DOMContentLoaded', () => {
+            const datalist = document.createElement('datalist');
+            datalist.id = 'statusPresetsList';
+            PRESET_STATUSES.forEach(st => {
+                const opt = document.createElement('option');
+                opt.value = st.label;
+                datalist.appendChild(opt);
+            });
+            document.body.appendChild(datalist);
+
+            initApp();
+        });
+    </script>
+</body>
+</html>
